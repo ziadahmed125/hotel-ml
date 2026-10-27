@@ -1,0 +1,24 @@
+seed: 42
+
+data:
+  url: https://raw.githubusercontent.com/afaq-ahmad/Hotel-booking-demand-Case-Study/master/H2.csv
+  raw_path: data/raw/H2.csv
+  expected_shape: [79330, 31]
+  split_path: data/splits/split_indices.json
+  # Team decision (document it in the report): exact duplicate rows are dropped
+  # BEFORE splitting so identical rows cannot appear in both train and test.
+  drop_duplicates: true
+
+split:
+  test_size: 0.15
+  val_size: 0.15
+  stratify_on: IsCanceled
+
+outputs:
+  figures: outputs/figures
+  tables: outputs/tables
+
+# Each pair fills in its own section (feature lists, models) in its own PR.
+regression: {}       # Pair 1 - target: ADR
+classification: {}   # Pair 2 - target: IsCanceled
+clustering: {}       # Pair 3
