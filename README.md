@@ -27,6 +27,12 @@ pip install -r requirements.txt
 python main.py download   # downloads H2.csv to data/raw/
 python main.py analyze    # data overview -> outputs/tables/data_overview.csv
 python main.py split      # shared split -> data/splits/split_indices.json
+python main.py eda --task regression       # ADR plots/tables -> outputs/
+python main.py eda --task classification   # cancel-rate plots + leakage check
+python main.py eda --task clustering       # clustering feature plots
+python main.py train --task regression     # baseline models, CV + validation scores
+python main.py train --task classification
+python main.py cluster --algorithm kmeans
 pytest                    # tests
 ```
 
