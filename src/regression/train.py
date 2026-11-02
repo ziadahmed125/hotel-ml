@@ -27,8 +27,8 @@ from src.preprocessing.common import build_preprocessor
 
 # The dummy model always predicts the training mean: any real model must beat it.
 MODELS = {
-    "dummy_mean": lambda seed: DummyRegressor(strategy="mean"),
-    "linear_regression": lambda seed: LinearRegression(),
+    "dummy_mean": DummyRegressor(strategy="mean"),
+    "linear_regression": LinearRegression(),
 }
 CV_SCORING = {"MAE": "neg_mean_absolute_error", "RMSE": "neg_root_mean_squared_error", "R2": "r2"}
 
@@ -56,7 +56,7 @@ def run(cfg: dict, model: str = "all") -> pd.DataFrame:
     cv = KFold(n_splits=5, shuffle=True, random_state=seed)
     rows = []
     for name in names:
-        pipe = make_pipeline(MODELS[name](seed))
+        pipe = make_pipeline(MODELS[name])
         cv_res = cross_validate(pipe, X_tr, y_tr, cv=cv, scoring=CV_SCORING)
         start = time.perf_counter()
         pipe.fit(X_tr, y_tr)
