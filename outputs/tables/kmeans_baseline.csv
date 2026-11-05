@@ -1,0 +1,2 @@
+algorithm,config,k,inertia,silhouette,davies_bouldin
+kmeans,baseline (defaults),8,133644.4245287902,0.24088321661891854,1.298225245608642
