@@ -8,7 +8,6 @@
     python main.py cluster --algorithm kmeans
 """
 import argparse
-from importlib import import_module
 
 from src.config import load_config
 
@@ -33,17 +32,27 @@ def cmd_split(cfg, args):
     print(f"Clean rows: {len(df)} -> " + ", ".join(f"{k}: {len(v)}" for k, v in split.items()))
 
 
-# Each task's code lives in its own module, so every pair edits only its own files.
 def cmd_eda(cfg, args):
-    import_module(f"src.eda.{args.task}_eda").run(cfg)
+    if args.task == "regression":
+        from src.eda.regression_eda import run
+    elif args.task == "classification":
+        from src.eda.classification_eda import run
+    else:
+        from src.eda.clustering_eda import run
+    run(cfg)
 
 
 def cmd_train(cfg, args):
-    import_module(f"src.{args.task}.train").run(cfg, args.model)
+    if args.task == "regression":
+        from src.regression.train import run
+    else:
+        from src.classification.train import run
+    run(cfg, args.model)
 
 
 def cmd_cluster(cfg, args):
-    import_module(f"src.clustering.{args.algorithm}").run(cfg)
+    from src.clustering.kmeans import run
+    run(cfg)
 
 
 def main():
