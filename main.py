@@ -5,7 +5,10 @@
     python main.py split      # create the shared train/val/test split
     python main.py eda --task regression | classification | clustering
     python main.py train --task regression | classification [--model NAME]
-    python main.py cluster --algorithm kmeans
+    python main.py tune --task regression | classification [--model NAME]
+    python main.py evaluate --task regression | classification
+    python main.py reduce --task classification
+    python main.py cluster --algorithm kmeans | gmm | agglomerative | dbscan | all
 """
 import argparse
 
@@ -50,8 +53,38 @@ def cmd_train(cfg, args):
     run(cfg, args.model)
 
 
+def cmd_tune(cfg, args):
+    if args.task == "regression":
+        from src.regression.train import tune
+    else:
+        from src.classification.train import tune
+    tune(cfg, args.model)
+
+
+def cmd_evaluate(cfg, args):
+    if args.task == "regression":
+        from src.regression.evaluate import run
+    else:
+        from src.classification.evaluate import run
+    run(cfg)
+
+
+def cmd_reduce(cfg, args):
+    from src.classification.pca_lda import run
+    run(cfg)
+
+
 def cmd_cluster(cfg, args):
-    from src.clustering.kmeans import run
+    if args.algorithm == "kmeans":
+        from src.clustering.kmeans import run
+    elif args.algorithm == "gmm":
+        from src.clustering.gmm import run
+    elif args.algorithm == "agglomerative":
+        from src.clustering.hierarchical import run
+    elif args.algorithm == "dbscan":
+        from src.clustering.dbscan import run
+    else:
+        from src.clustering.compare import run
     run(cfg)
 
 
@@ -66,12 +99,22 @@ def main():
     p = sub.add_parser("eda", help="task-specific EDA plots and tables")
     p.add_argument("--task", required=True, choices=["regression", "classification", "clustering"])
     p.set_defaults(func=cmd_eda)
-    p = sub.add_parser("train", help="train and evaluate models on train/validation")
+    p = sub.add_parser("train", help="train models with default settings (baseline)")
     p.add_argument("--task", required=True, choices=["regression", "classification"])
     p.add_argument("--model", default="all", help="model name from the task's MODELS, or 'all'")
     p.set_defaults(func=cmd_train)
-    p = sub.add_parser("cluster", help="run a clustering algorithm")
-    p.add_argument("--algorithm", required=True, choices=["kmeans"])
+    p = sub.add_parser("tune", help="tune models with RandomizedSearchCV on the training split")
+    p.add_argument("--task", required=True, choices=["regression", "classification"])
+    p.add_argument("--model", default="all", help="model name from the task's SEARCH_SPACES, or 'all'")
+    p.set_defaults(func=cmd_tune)
+    p = sub.add_parser("evaluate", help="score the final model once on the test split")
+    p.add_argument("--task", required=True, choices=["regression", "classification"])
+    p.set_defaults(func=cmd_evaluate)
+    p = sub.add_parser("reduce", help="PCA and LDA experiments")
+    p.add_argument("--task", required=True, choices=["classification"])
+    p.set_defaults(func=cmd_reduce)
+    p = sub.add_parser("cluster", help="run a clustering algorithm ('all' runs every one and compares them)")
+    p.add_argument("--algorithm", required=True, choices=["kmeans", "gmm", "agglomerative", "dbscan", "all"])
     p.set_defaults(func=cmd_cluster)
     args = parser.parse_args()
     args.func(load_config(), args)
