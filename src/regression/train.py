@@ -1,9 +1,12 @@
-"""ADR regression baseline (python main.py train --task regression).
+"""ADR regression models.
 
-Milestone 1: untuned models only. Each model is a full Pipeline (preprocessing
-+ model), so the imputer, scaler and encoder are fitted on training rows only.
-Reports 5-fold CV on the train split and scores on the validation split.
-The test split is NOT touched here.
+    python main.py train --task regression [--model NAME]   # baseline: default settings
+    python main.py tune --task regression [--model NAME]    # tuned: RandomizedSearchCV
+
+Each model is a full Pipeline (preprocessing + model), so the imputer, scaler
+and encoder are fitted on training rows only. Scores come from cross-validation
+on the train split and from the validation split. The test split is NOT touched
+here: it is used once, at the end, by src/regression/evaluate.py.
 """
 import time
 
@@ -12,7 +15,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 from sklearn.dummy import DummyRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
@@ -22,15 +24,34 @@ from sklearn.pipeline import Pipeline
 from src.config import ROOT
 from src.data.load import load_clean
 from src.data.split import load_split
+from src.evaluation.results import save_results
 from src.features import regression as feats
 from src.preprocessing.common import build_preprocessor
+from src.tuning.search import tune_model
 
+# Every model here is trained with its default settings by `train` (the baseline).
 # The dummy model always predicts the training mean: any real model must beat it.
 MODELS = {
     "dummy_mean": DummyRegressor(strategy="mean"),
     "linear_regression": LinearRegression(),
+    # --- Omar: knn, decision_tree ---
+
+    # --- Ziad: random_forest, xgboost ---
+
 }
+
+# Settings tried by `tune`. Names start with "model__" (the pipeline's model step).
+# The dummy and Linear Regression have nothing to tune, so they are not listed.
+SEARCH_SPACES = {
+    # --- Omar: knn, decision_tree ---
+
+    # --- Ziad: random_forest, xgboost ---
+
+}
+
 CV_SCORING = {"MAE": "neg_mean_absolute_error", "RMSE": "neg_root_mean_squared_error", "R2": "r2"}
+TUNE_SCORING = "neg_root_mean_squared_error"  # tuning keeps the settings with the lowest RMSE
+RESULTS_TABLE = "regression_results.csv"
 
 
 def make_pipeline(model) -> Pipeline:
@@ -43,17 +64,36 @@ def scores(y_true, y_pred) -> dict:
             "R2": r2_score(y_true, y_pred)}
 
 
-def run(cfg: dict, model: str = "all") -> pd.DataFrame:
-    seed = cfg["seed"]
+def load_train_val(cfg: dict):
+    """X and y of the train and validation splits. The test split stays untouched."""
     df = feats.prepare(load_clean(cfg))
     split = load_split(cfg["data"]["split_path"])
     # prepare() drops the ADR entry error, so keep only split rows that still exist.
     X_tr, y_tr = feats.get_xy(df[df.index.isin(split["train"])])
     X_va, y_va = feats.get_xy(df[df.index.isin(split["val"])])
     print(f"Train rows: {len(X_tr)}   validation rows: {len(X_va)}   features: {X_tr.shape[1]}")
+    return X_tr, y_tr, X_va, y_va
 
+
+def save_model(pipe, name: str, config: str) -> None:
+    art = ROOT / "artifacts" / f"regression_{name}_{config}.joblib"
+    art.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(pipe, art)
+
+
+def save_table(cfg: dict, rows: list[dict]) -> None:
+    out = ROOT / cfg["outputs"]["tables"] / RESULTS_TABLE
+    table = save_results(rows, out)
+    cols = ["model", "config", "cv_RMSE_mean", "val_MAE", "val_RMSE", "val_R2", "fit_seconds"]
+    print(table[cols].round(3).to_string(index=False))
+    print(f"Saved {out}")
+
+
+def run(cfg: dict, model: str = "all") -> None:
+    """Baseline: every model in MODELS with its default settings."""
+    X_tr, y_tr, X_va, y_va = load_train_val(cfg)
     names = list(MODELS) if model == "all" else [model]
-    cv = KFold(n_splits=5, shuffle=True, random_state=seed)
+    cv = KFold(n_splits=5, shuffle=True, random_state=cfg["seed"])
     rows = []
     for name in names:
         pipe = make_pipeline(MODELS[name])
@@ -61,31 +101,47 @@ def run(cfg: dict, model: str = "all") -> pd.DataFrame:
         start = time.perf_counter()
         pipe.fit(X_tr, y_tr)
         fit_seconds = time.perf_counter() - start
-        val = scores(y_va, pipe.predict(X_va))
 
-        row = {"model": name, "config": "baseline (untuned)"}
+        row = {"model": name, "config": "baseline", "features": "original"}
         for k in CV_SCORING:
             sign = 1 if k == "R2" else -1
             row[f"cv_{k}_mean"] = sign * cv_res[f"test_{k}"].mean()
             row[f"cv_{k}_std"] = cv_res[f"test_{k}"].std()
-        row.update({f"val_{k}": v for k, v in val.items()})
+        row.update({f"val_{k}": v for k, v in scores(y_va, pipe.predict(X_va)).items()})
         row["fit_seconds"] = fit_seconds
+        row["best_params"] = ""
         rows.append(row)
 
-        art = ROOT / "artifacts" / f"regression_{name}_baseline.joblib"
-        art.parent.mkdir(parents=True, exist_ok=True)
-        joblib.dump(pipe, art)
+        save_model(pipe, name, "baseline")
         if name == "linear_regression":
             _plot_predictions(cfg, y_va, pipe.predict(X_va))
+    save_table(cfg, rows)
 
-    table = pd.DataFrame(rows)
-    out = ROOT / cfg["outputs"]["tables"] / "regression_baseline.csv"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    table.to_csv(out, index=False)
-    print(table[["model", "cv_MAE_mean", "cv_RMSE_mean", "cv_R2_mean", "val_MAE", "val_RMSE", "val_R2"]]
-          .round(3).to_string(index=False))
-    print(f"Saved {out}")
-    return table
+
+def tune(cfg: dict, model: str = "all") -> None:
+    """Tuned: RandomizedSearchCV over SEARCH_SPACES, with 3-fold CV on the train split only."""
+    names = list(SEARCH_SPACES) if model == "all" else [model]
+    missing = [name for name in names if name not in SEARCH_SPACES]
+    if not names or missing:
+        print(f"No search space for {missing or 'any model'} yet: add it to SEARCH_SPACES in src/regression/train.py")
+        return
+    X_tr, y_tr, X_va, y_va = load_train_val(cfg)
+    cv = KFold(n_splits=3, shuffle=True, random_state=cfg["seed"])
+    rows = []
+    for name in names:
+        print(f"Tuning {name} ...")
+        pipe, best_params, best_cv, seconds = tune_model(
+            make_pipeline(MODELS[name]), SEARCH_SPACES[name], X_tr, y_tr,
+            cv=cv, scoring=TUNE_SCORING, seed=cfg["seed"])
+        print(f"  best settings: {best_params}")
+
+        row = {"model": name, "config": "tuned", "features": "original", "cv_RMSE_mean": -best_cv}
+        row.update({f"val_{k}": v for k, v in scores(y_va, pipe.predict(X_va)).items()})
+        row["fit_seconds"] = seconds  # for tuned models: the whole search, all tries
+        row["best_params"] = str(best_params)
+        rows.append(row)
+        save_model(pipe, name, "tuned")
+    save_table(cfg, rows)
 
 
 def _plot_predictions(cfg, y_true, y_pred):
