@@ -25,6 +25,8 @@ python -m venv .venv      # Python 3.12 or 3.13
 pip install -r requirements.txt
 ```
 
+**Windows:** keep the project in a short folder, such as `C:\hotel-ml`. In a folder with a very long path, the installation stops with "The filename or extension is too long".
+
 ## Run
 ```powershell
 python main.py download   # downloads H2.csv to data/raw/
