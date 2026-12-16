@@ -2,7 +2,8 @@
 
 **Repository:** https://github.com/ziadahmed125/hotel-ml
 **Submitted commit (Milestone 1):** `e9fce68`
-**Report:** [docs/Milestone_1_Report.pdf](docs/Milestone_1_Report.pdf)
+**Final report:** [docs/Milestone_2_Report.pdf](docs/Milestone_2_Report.pdf)
+**Milestone 1 report:** [docs/Milestone_1_Report.pdf](docs/Milestone_1_Report.pdf)
 
 ## Team
 | Name | Student ID | GitHub | Pair / role |
