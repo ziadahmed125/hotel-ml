@@ -1,0 +1,2 @@
+model,config,best_params,val_RMSE,test_rows,test_MAE,test_RMSE,test_R2
+xgboost,tuned,"{'model__subsample': 0.85, 'model__n_estimators': 800, 'model__max_depth': 9, 'model__learning_rate': 0.05, 'model__colsample_bytree': 0.7}",15.052313314966964,8015,8.096741919011864,14.162992617380862,0.8881964673817444
