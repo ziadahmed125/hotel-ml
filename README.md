@@ -1,7 +1,7 @@
 # CSE382 - City Hotel (H2) Booking Demand: Regression, Classification, Clustering
 
 **Repository:** https://github.com/ziadahmed125/hotel-ml
-**Submitted commit (Milestone 2):** `805a6c8`
+**Submitted commit (Milestone 2):** `3d4f2eb`
 **Submitted commit (Milestone 1):** `e9fce68`
 **Final report:** [docs/Milestone_2_Report.pdf](docs/Milestone_2_Report.pdf)
 **Milestone 1 report:** [docs/Milestone_1_Report.pdf](docs/Milestone_1_Report.pdf)
