@@ -20,6 +20,8 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import KFold, cross_validate
+from sklearn.neighbors import KNeighborsRegressor  # Added for KNN regression
+from sklearn.tree import DecisionTreeRegressor  # Added for Decision Tree regression
 from sklearn.pipeline import Pipeline
 from xgboost import XGBRegressor
 
@@ -37,7 +39,10 @@ MODELS = {
     "dummy_mean": DummyRegressor(strategy="mean"),
     "linear_regression": LinearRegression(),
     # --- Omar: knn, decision_tree ---
-
+    # Baseline KNN: uses default k=5 neighbors as the benchmark to beat during tuning.
+    "knn": KNeighborsRegressor(n_neighbors=5),
+    # Baseline Decision Tree: random_state=42 ensures reproducible splits across runs.
+    "decision_tree": DecisionTreeRegressor(random_state=42),
     # --- Ziad: random_forest, xgboost ---
     "random_forest": RandomForestRegressor(random_state=42, n_jobs=-1),
     # n_jobs=1: the search already runs several fits at the same time
@@ -48,7 +53,22 @@ MODELS = {
 # The dummy and Linear Regression have nothing to tune, so they are not listed.
 SEARCH_SPACES = {
     # --- Omar: knn, decision_tree ---
-
+    "knn": {
+        # Number of nearest neighbors to average for the prediction
+        "model__n_neighbors": [3, 5, 10, 15, 25, 50],
+        # "uniform": all neighbors weighted equally; "distance": closer neighbors weigh more
+        "model__weights": ["uniform", "distance"],
+        # Distance metric: p=1 is Manhattan distance, p=2 is Euclidean distance
+        "model__p": [1, 2],
+    },
+    "decision_tree": {
+        # Maximum tree depth (None lets the tree expand until leaves are pure or hit min_samples)
+        "model__max_depth": [5, 10, 15, 20, None],
+        # Minimum samples required at a leaf node (higher values prevent overfitting)
+        "model__min_samples_leaf": [1, 5, 10, 20, 50],
+        # Minimum samples required to split an internal node
+        "model__min_samples_split": [2, 10, 50],
+    },
     # --- Ziad: random_forest, xgboost ---
     "random_forest": {
         "model__n_estimators": [100, 200, 300],
