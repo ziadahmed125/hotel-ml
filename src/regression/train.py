@@ -16,10 +16,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from sklearn.dummy import DummyRegressor
+from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import KFold, cross_validate
 from sklearn.pipeline import Pipeline
+from xgboost import XGBRegressor
 
 from src.config import ROOT
 from src.data.load import load_clean
@@ -37,7 +39,9 @@ MODELS = {
     # --- Omar: knn, decision_tree ---
 
     # --- Ziad: random_forest, xgboost ---
-
+    "random_forest": RandomForestRegressor(random_state=42, n_jobs=-1),
+    # n_jobs=1: the search already runs several fits at the same time
+    "xgboost": XGBRegressor(random_state=42, n_jobs=1),
 }
 
 # Settings tried by `tune`. Names start with "model__" (the pipeline's model step).
@@ -46,7 +50,19 @@ SEARCH_SPACES = {
     # --- Omar: knn, decision_tree ---
 
     # --- Ziad: random_forest, xgboost ---
-
+    "random_forest": {
+        "model__n_estimators": [100, 200, 300],
+        "model__max_depth": [10, 20, 30, None],
+        "model__min_samples_leaf": [1, 2, 5],
+        "model__max_features": ["sqrt", 0.5, 1.0],
+    },
+    "xgboost": {
+        "model__n_estimators": [200, 400, 800],
+        "model__max_depth": [3, 5, 7, 9],
+        "model__learning_rate": [0.03, 0.05, 0.1, 0.2],
+        "model__subsample": [0.7, 0.85, 1.0],
+        "model__colsample_bytree": [0.7, 0.85, 1.0],
+    },
 }
 
 CV_SCORING = {"MAE": "neg_mean_absolute_error", "RMSE": "neg_root_mean_squared_error", "R2": "r2"}
