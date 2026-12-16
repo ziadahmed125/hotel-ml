@@ -31,10 +31,8 @@ def compute_k_distance_and_knee(X_sample: np.ndarray, k: int, out_path: Path) ->
     nn.fit(X_sample)
     distances, _ = nn.kneighbors(X_sample)
 
-    # Column index k-1 is the k-th neighbor (index 0 is the point itself at distance 0)
     k_distances = np.sort(distances[:, k - 1])
 
-    # Geometric knee detection: max perpendicular distance from the line connecting start & end
     n_points = len(k_distances)
     coords = np.column_stack((np.arange(n_points), k_distances))
     line_vec = coords[-1] - coords[0]
@@ -167,6 +165,7 @@ def run(cfg: dict) -> pd.DataFrame:
         ] if val > 0.1
     ))
 
+    search_records = []
     best_row = None
     best_labels = None
     best_sil = -1.0
@@ -178,8 +177,20 @@ def run(cfg: dict) -> pd.DataFrame:
             elapsed = time.perf_counter() - t0
 
             k_found, noise_pct, sil, db = _evaluate_dbscan(X_sample, labels)
+            valid = k_found >= 2 and not np.isnan(sil) and noise_pct <= 40.0
 
-            if k_found >= 2 and not np.isnan(sil) and noise_pct <= 40.0 and sil > best_sil:
+            search_records.append({
+                "eps": eps,
+                "min_samples": ms,
+                "k": k_found,
+                "noise_pct": round(noise_pct, 2),
+                "valid_noise_le_40": valid,
+                "silhouette": round(sil, 4) if not np.isnan(sil) else np.nan,
+                "davies_bouldin": round(db, 4) if not np.isnan(db) else np.nan,
+                "fit_seconds": round(elapsed, 3),
+            })
+
+            if valid and sil > best_sil:
                 best_sil = sil
                 best_labels = labels
                 best_row = {
@@ -208,8 +219,9 @@ def run(cfg: dict) -> pd.DataFrame:
         figures_dir / "dbscan_pca.png",
     )
 
-    # 6. Save results table
-    out_df = pd.DataFrame(results)
+    # 6. Save summary results table and full grid search log
     tables_dir.mkdir(parents=True, exist_ok=True)
+    out_df = pd.DataFrame(results)
     out_df.to_csv(tables_dir / "dbscan_results.csv", index=False)
+    pd.DataFrame(search_records).to_csv(tables_dir / "dbscan_search.csv", index=False)
     return out_df

@@ -1,4 +1,3 @@
-from pathlib import Path
 import pandas as pd
 from src.config import ROOT
 
@@ -17,9 +16,20 @@ EXPECTED_COLUMNS = [
 
 def run(cfg: dict) -> pd.DataFrame:
     """
-    Entry point called by main.py when running --algorithm all (or directly).
-    Reads all four clustering *_results.csv files and builds clustering_comparison.csv.
+    Entry point called by main.py when running --algorithm all.
+    Executes K-Means, GMM, Agglomerative, and DBSCAN, then merges their
+    results into outputs/tables/clustering_comparison.csv.
     """
+    from src.clustering.kmeans import run as run_kmeans
+    from src.clustering.gmm import run as run_gmm
+    from src.clustering.hierarchical import run as run_hierarchical
+    from src.clustering.dbscan import run as run_dbscan
+
+    run_kmeans(cfg)
+    run_gmm(cfg)
+    run_hierarchical(cfg)
+    run_dbscan(cfg)
+
     tables_dir = ROOT / cfg.get("outputs", {}).get("tables", "outputs/tables")
 
     result_files = [
@@ -33,7 +43,7 @@ def run(cfg: dict) -> pd.DataFrame:
     for path in result_files:
         if not path.exists():
             raise FileNotFoundError(
-                f"Missing {path}. Run K-Means, GMM, Agglomerative, and DBSCAN first."
+                f"Missing {path}. Ensure all four clustering algorithms ran successfully."
             )
         df = pd.read_csv(path)
         if "noise_pct" not in df.columns:

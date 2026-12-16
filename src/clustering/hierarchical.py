@@ -96,6 +96,7 @@ def run(cfg: dict) -> pd.DataFrame:
     })
 
     # 5. Grid search over n_clusters (2..10) and linkage ("ward", "complete", "average")
+    search_records = []
     best_row = None
     best_labels = None
     best_sil = -1.0
@@ -109,10 +110,21 @@ def run(cfg: dict) -> pd.DataFrame:
 
             sil = float(silhouette_score(X_sample, labels))
             db = float(davies_bouldin_score(X_sample, labels))
-
-            # Pick the setting that maximizes silhouette (and avoids trivial 1-point outlier splits)
             _, counts = np.unique(labels, return_counts=True)
-            if counts.min() >= 10 and sil > best_sil:
+            min_cluster_size = int(counts.min())
+            valid = min_cluster_size >= 10
+
+            search_records.append({
+                "linkage": link,
+                "k": k,
+                "min_cluster_size": min_cluster_size,
+                "valid_min_size_10": valid,
+                "silhouette": round(sil, 4),
+                "davies_bouldin": round(db, 4),
+                "fit_seconds": round(elapsed, 3),
+            })
+
+            if valid and sil > best_sil:
                 best_sil = sil
                 best_labels = labels
                 best_row = {
@@ -140,8 +152,9 @@ def run(cfg: dict) -> pd.DataFrame:
         figures_dir / "hierarchical_pca.png",
     )
 
-    # 7. Save results table matching shared schema
-    out_df = pd.DataFrame(results)
+    # 7. Save summary results table and full grid search log
     tables_dir.mkdir(parents=True, exist_ok=True)
+    out_df = pd.DataFrame(results)
     out_df.to_csv(tables_dir / "agglomerative_results.csv", index=False)
+    pd.DataFrame(search_records).to_csv(tables_dir / "agglomerative_search.csv", index=False)
     return out_df
