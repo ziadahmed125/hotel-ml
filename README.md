@@ -2,7 +2,8 @@
 
 **Repository:** https://github.com/ziadahmed125/hotel-ml
 **Submitted commit (Milestone 1):** `e9fce68`
-**Report:** [docs/Milestone_1_Report.pdf](docs/Milestone_1_Report.pdf)
+**Final report:** [docs/Milestone_2_Report.pdf](docs/Milestone_2_Report.pdf)
+**Milestone 1 report:** [docs/Milestone_1_Report.pdf](docs/Milestone_1_Report.pdf)
 
 ## Team
 | Name | Student ID | GitHub | Pair / role |
@@ -38,6 +39,7 @@ python main.py tune --task classification --model xgboost   # or logistic_regres
 python main.py evaluate --task regression       # final model -> artifacts/regression_final.joblib
 python main.py evaluate --task classification   # final model -> artifacts/classification_final.joblib
 python main.py reduce --task classification     # PCA and LDA experiments
+python -m src.classification.inputs_check       # leakage check: with and without ADR and waiting list
 python main.py cluster --algorithm all          # or kmeans, gmm, agglomerative, dbscan
 streamlit run app.py      # the web app (needs the two final model files)
 pytest                    # tests
@@ -49,4 +51,4 @@ Original H2 source labels (spec Section 4) are used unchanged in code.
 ## Notes
 - `data/raw/` and `artifacts/` are not committed. Re-create them with the commands above.
 - If KNN tuning runs out of memory, use fewer CPU cores: `$env:LOKY_MAX_CPU_COUNT = 4`, then run it again.
-- Exact duplicate rows are dropped before splitting (see the report, Section 2.1).
+- Exact duplicate rows are dropped before splitting (see the final report, Section III).
