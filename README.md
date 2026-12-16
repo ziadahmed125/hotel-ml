@@ -33,7 +33,13 @@ python main.py eda --task classification   # cancel-rate plots + leakage check
 python main.py eda --task clustering       # clustering feature plots
 python main.py train --task regression     # baseline models, CV + validation scores
 python main.py train --task classification
-python main.py cluster --algorithm kmeans
+python main.py tune --task regression --model xgboost       # or knn, decision_tree, random_forest, all
+python main.py tune --task classification --model xgboost   # or logistic_regression, random_forest, all
+python main.py evaluate --task regression       # final model -> artifacts/regression_final.joblib
+python main.py evaluate --task classification   # final model -> artifacts/classification_final.joblib
+python main.py reduce --task classification     # PCA and LDA experiments
+python main.py cluster --algorithm all          # or kmeans, gmm, agglomerative, dbscan
+streamlit run app.py      # the web app (needs the two final model files)
 pytest                    # tests
 ```
 
@@ -42,4 +48,5 @@ Original H2 source labels (spec Section 4) are used unchanged in code.
 
 ## Notes
 - `data/raw/` and `artifacts/` are not committed. Re-create them with the commands above.
+- If KNN tuning runs out of memory, use fewer CPU cores: `$env:LOKY_MAX_CPU_COUNT = 4`, then run it again.
 - Exact duplicate rows are dropped before splitting (see the report, Section 2.1).
