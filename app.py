@@ -145,11 +145,16 @@ for task, final in [("regression", reg), ("classification", clf)]:
         st.sidebar.code(f"python main.py tune --task {task} --model xgboost\n"
                         f"python main.py evaluate --task {task}")
 
+if not (ROOT / load_config()["data"]["raw_path"]).exists():
+    st.error("The data is missing. Download it, then refresh this page:")
+    st.code("python main.py download")
+    st.stop()
+bookings = load_bookings()
+
 predict_tab, data_tab, results_tab, tuning_tab, clustering_tab = st.tabs(
     ["Predict", "Data", "Results", "Tuning", "Clustering"])
 
 with predict_tab:
-    bookings = load_bookings()
     form_side, result_side = st.columns([3, 2])
     with form_side:
         st.subheader("The booking")
