@@ -1,0 +1,9 @@
+algorithm,config,params,k,silhouette,davies_bouldin,fit_seconds,noise_pct
+kmeans,baseline,defaults (k=8),8,0.2408832166189185,1.298225245608642,0.1113386999932117,0.0
+kmeans,optimized,"{'n_clusters': 8, 'n_init': 10}",8,0.2408832166189185,1.298225245608642,1.1639847999904305,0.0
+gmm,baseline,"defaults (n_components=8, full)",8,0.1343684311408466,1.8033876351993203,1.1065875999920536,0.0
+gmm,optimized,"{'n_components': 8, 'covariance_type': 'full', 'reg_covar': 0.1, 'n_init': 3}",8,0.2367032210753237,2.395597194208434,2.894793300016317,0.0
+agglomerative,baseline,"n_clusters=2, linkage=ward",2,0.3544,1.3482,1.152,0.0
+agglomerative,optimized,"n_clusters=2, linkage=ward",2,0.3544,1.3482,1.813,0.0
+dbscan,baseline,"eps=0.5, min_samples=5",73,0.15,1.122,0.412,17.1
+dbscan,optimized,"eps=0.89, min_samples=20",10,0.2745,1.1763,0.55,15.74

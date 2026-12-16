@@ -1,0 +1,3 @@
+algorithm,config,params,k,silhouette,davies_bouldin,fit_seconds
+agglomerative,baseline,"n_clusters=2, linkage=ward",2,0.3544,1.3482,1.152
+agglomerative,optimized,"n_clusters=2, linkage=ward",2,0.3544,1.3482,1.813

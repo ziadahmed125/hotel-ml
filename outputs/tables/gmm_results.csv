@@ -1,0 +1,3 @@
+algorithm,config,params,k,bic,silhouette,davies_bouldin,fit_seconds,converged
+gmm,baseline,"defaults (n_components=8, full)",8,-849240.504755732,0.13436843114084662,1.8033876351993203,1.1065875999920536,True
+gmm,optimized,"{'n_components': 8, 'covariance_type': 'full', 'reg_covar': 0.1, 'n_init': 3}",8,626459.8964653877,0.23670322107532374,2.3955971942084346,2.8947933000163175,True
