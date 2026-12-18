@@ -15,7 +15,7 @@ def build_preprocessor(num_cols: list[str], cat_cols: list[str], scale: bool = T
         num_steps.append(("scale", StandardScaler()))
     cat_steps = [
         ("impute", SimpleImputer(strategy="constant", fill_value="missing")),
-        ("onehot", OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=50)),
+        ("onehot", OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=50)),  # values with fewer than 50 training rows, or never seen, share one "infrequent" column
     ]
     return ColumnTransformer([
         ("num", Pipeline(num_steps), num_cols),

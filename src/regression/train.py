@@ -44,7 +44,7 @@ MODELS = {
     # random_state=42 gives the same tree every time
     "decision_tree": DecisionTreeRegressor(random_state=42),
     # --- Ziad: random_forest, xgboost ---
-    "random_forest": RandomForestRegressor(random_state=42, n_jobs=-1),
+    "random_forest": RandomForestRegressor(random_state=42, n_jobs=-1),  # n_jobs=-1: trees are built on all cores; same result, only faster
     # n_jobs=1: the search already runs several fits at the same time
     "xgboost": XGBRegressor(random_state=42, n_jobs=1),
 }

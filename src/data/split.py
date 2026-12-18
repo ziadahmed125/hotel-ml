@@ -2,7 +2,7 @@
 
 Saved as original H2.csv row numbers. Every pair loads this file instead of
 splitting on its own, so the test set is identical for all tasks and nobody
-touches it during Milestone 1.
+touches the test part until the final evaluation.
 """
 import json
 
@@ -16,7 +16,7 @@ def make_split(df: pd.DataFrame, cfg: dict) -> dict:
     s, seed = cfg["split"], cfg["seed"]
     y = df[s["stratify_on"]]
     train_val, test = train_test_split(df.index, test_size=s["test_size"], stratify=y, random_state=seed)
-    rel_val = s["val_size"] / (1 - s["test_size"])
+    rel_val = s["val_size"] / (1 - s["test_size"])  # val_size is a share of all rows; this turns it into a share of what is left after the test cut
     train, val = train_test_split(train_val, test_size=rel_val, stratify=y.loc[train_val], random_state=seed)
     return {"train": sorted(map(int, train)), "val": sorted(map(int, val)), "test": sorted(map(int, test))}
 
