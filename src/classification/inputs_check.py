@@ -2,10 +2,9 @@
 
     python -m src.classification.inputs_check
 
-ADR and DaysInWaitingList are kept as inputs because they are known when the
-booking is confirmed. Here we train the final model with and without them. If one
-of them were leaking, the score would drop a lot when it is removed.
-Only the training and validation rows are used, never the test rows.
+We keep ADR and DaysInWaitingList because they are known when the booking is confirmed.
+To be sure, we train the final model with and without them. If one of them gave away
+the answer, the score would drop a lot without it.
 """
 import json
 
@@ -42,11 +41,12 @@ def run(cfg: dict) -> pd.DataFrame:
 
     rows = []
     for name, removed in TESTS.items():
+        # The same model and settings every time: only the input columns change.
         num_cols = [c for c in feats.NUM_COLS if c not in removed]
         model = make_models()["xgboost"].set_params(**settings)
         pipe = Pipeline([("prep", build_preprocessor(num_cols, feats.CAT_COLS)), ("model", model)])
         pipe.fit(X_tr, y_tr)
-        prob = pipe.predict_proba(X_va)[:, 1]
+        prob = pipe.predict_proba(X_va)[:, 1]  # column 1 = the probability of "canceled"
         val = scores(y_va, (prob >= 0.5).astype(int), prob)
         rows.append({"inputs": name, **{f"val_{k}": v for k, v in val.items()}})
 

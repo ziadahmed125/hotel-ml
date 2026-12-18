@@ -1,12 +1,12 @@
-"""ADR regression models.
+"""The price models (ADR).
 
     python main.py train --task regression [--model NAME]   # baseline: default settings
     python main.py tune --task regression [--model NAME]    # tuned: RandomizedSearchCV
 
-Each model is a full Pipeline (preprocessing + model), so the imputer, scaler
-and encoder are fitted on training rows only. Scores come from cross-validation
-on the train split and from the validation split. The test split is NOT touched
-here: it is used once, at the end, by src/regression/evaluate.py.
+Each model is a Pipeline (preprocessing + model), so the preprocessing learns
+from the training rows only. The models are compared with cross-validation and
+on the validation rows. The test rows are not used here, only once at the end
+in src/regression/evaluate.py.
 """
 import time
 
@@ -20,8 +20,8 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import KFold, cross_validate
-from sklearn.neighbors import KNeighborsRegressor  # Added for KNN regression
-from sklearn.tree import DecisionTreeRegressor  # Added for Decision Tree regression
+from sklearn.neighbors import KNeighborsRegressor
+from sklearn.tree import DecisionTreeRegressor
 from sklearn.pipeline import Pipeline
 from xgboost import XGBRegressor
 
@@ -33,15 +33,15 @@ from src.features import regression as feats
 from src.preprocessing.common import build_preprocessor
 from src.tuning.search import tune_model
 
-# Every model here is trained with its default settings by `train` (the baseline).
-# The dummy model always predicts the training mean: any real model must beat it.
+# Baseline models, with their default settings.
+# The dummy always predicts the average price, so every real model must beat it.
 MODELS = {
     "dummy_mean": DummyRegressor(strategy="mean"),
     "linear_regression": LinearRegression(),
     # --- Omar: knn, decision_tree ---
-    # Baseline KNN: uses default k=5 neighbors as the benchmark to beat during tuning.
+    # The price is the average of the 5 nearest bookings (5 is the default)
     "knn": KNeighborsRegressor(n_neighbors=5),
-    # Baseline Decision Tree: random_state=42 ensures reproducible splits across runs.
+    # random_state=42 gives the same tree every time
     "decision_tree": DecisionTreeRegressor(random_state=42),
     # --- Ziad: random_forest, xgboost ---
     "random_forest": RandomForestRegressor(random_state=42, n_jobs=-1),
@@ -49,24 +49,24 @@ MODELS = {
     "xgboost": XGBRegressor(random_state=42, n_jobs=1),
 }
 
-# Settings tried by `tune`. Names start with "model__" (the pipeline's model step).
-# The dummy and Linear Regression have nothing to tune, so they are not listed.
+# The settings tried by the tuning. "model__" is the name of the pipeline step.
+# The dummy and Linear Regression are not here, because we don't tune them.
 SEARCH_SPACES = {
     # --- Omar: knn, decision_tree ---
     "knn": {
-        # Number of nearest neighbors to average for the prediction
+        # How many of the nearest bookings we average
         "model__n_neighbors": [3, 5, 10, 15, 25, 50],
-        # "uniform": all neighbors weighted equally; "distance": closer neighbors weigh more
+        # "uniform": all neighbors count the same, "distance": closer ones count more
         "model__weights": ["uniform", "distance"],
-        # Distance metric: p=1 is Manhattan distance, p=2 is Euclidean distance
+        # How the distance is measured: 1 = Manhattan, 2 = Euclidean (straight line)
         "model__p": [1, 2],
     },
     "decision_tree": {
-        # Maximum tree depth (None lets the tree expand until leaves are pure or hit min_samples)
+        # The most questions in a row (None = no limit, which overfits easily)
         "model__max_depth": [5, 10, 15, 20, None],
-        # Minimum samples required at a leaf node (higher values prevent overfitting)
+        # The smallest group at the end of the tree (larger = less overfitting)
         "model__min_samples_leaf": [1, 5, 10, 20, 50],
-        # Minimum samples required to split an internal node
+        # The smallest group that may still be split
         "model__min_samples_split": [2, 10, 50],
     },
     # --- Ziad: random_forest, xgboost ---
@@ -86,25 +86,25 @@ SEARCH_SPACES = {
 }
 
 CV_SCORING = {"MAE": "neg_mean_absolute_error", "RMSE": "neg_root_mean_squared_error", "R2": "r2"}
-TUNE_SCORING = "neg_root_mean_squared_error"  # tuning keeps the settings with the lowest RMSE
+TUNE_SCORING = "neg_root_mean_squared_error"  # neg: scikit-learn returns errors as negative numbers
 RESULTS_TABLE = "regression_results.csv"
 
 
-def make_pipeline(model) -> Pipeline:
+def make_pipeline(model) -> Pipeline:  # preprocessing + model in one object
     return Pipeline([("prep", build_preprocessor(feats.NUM_COLS, feats.CAT_COLS)), ("model", model)])
 
 
-def scores(y_true, y_pred) -> dict:
+def scores(y_true, y_pred) -> dict:  # in RMSE, large errors count more than in MAE
     return {"MAE": mean_absolute_error(y_true, y_pred),
             "RMSE": np.sqrt(mean_squared_error(y_true, y_pred)),
             "R2": r2_score(y_true, y_pred)}
 
 
 def load_train_val(cfg: dict):
-    """X and y of the train and validation splits. The test split stays untouched."""
+    """Inputs X and prices y of the training and validation rows."""
     df = feats.prepare(load_clean(cfg))
     split = load_split(cfg["data"]["split_path"])
-    # prepare() drops the ADR entry error, so keep only split rows that still exist.
+    # isin, because prepare() removed one booking that is still in the saved split.
     X_tr, y_tr = feats.get_xy(df[df.index.isin(split["train"])])
     X_va, y_va = feats.get_xy(df[df.index.isin(split["val"])])
     print(f"Train rows: {len(X_tr)}   validation rows: {len(X_va)}   features: {X_tr.shape[1]}")
@@ -126,21 +126,21 @@ def save_table(cfg: dict, rows: list[dict]) -> None:
 
 
 def run(cfg: dict, model: str = "all") -> None:
-    """Baseline: every model in MODELS with its default settings."""
+    """Baseline: train the models with their default settings."""
     X_tr, y_tr, X_va, y_va = load_train_val(cfg)
     names = list(MODELS) if model == "all" else [model]
     cv = KFold(n_splits=5, shuffle=True, random_state=cfg["seed"])
     rows = []
     for name in names:
         pipe = make_pipeline(MODELS[name])
-        cv_res = cross_validate(pipe, X_tr, y_tr, cv=cv, scoring=CV_SCORING)
+        cv_res = cross_validate(pipe, X_tr, y_tr, cv=cv, scoring=CV_SCORING)  # 5 times: train on 4 parts, score on 1
         start = time.perf_counter()
         pipe.fit(X_tr, y_tr)
         fit_seconds = time.perf_counter() - start
 
         row = {"model": name, "config": "baseline", "features": "original"}
         for k in CV_SCORING:
-            sign = 1 if k == "R2" else -1
+            sign = 1 if k == "R2" else -1  # make the negative errors positive again
             row[f"cv_{k}_mean"] = sign * cv_res[f"test_{k}"].mean()
             row[f"cv_{k}_std"] = cv_res[f"test_{k}"].std()
         row.update({f"val_{k}": v for k, v in scores(y_va, pipe.predict(X_va)).items()})
@@ -155,7 +155,7 @@ def run(cfg: dict, model: str = "all") -> None:
 
 
 def tune(cfg: dict, model: str = "all") -> None:
-    """Tuned: RandomizedSearchCV over SEARCH_SPACES, with 3-fold CV on the train split only."""
+    """Tuned: find the best settings with 3-fold cross-validation on the training rows."""
     names = list(SEARCH_SPACES) if model == "all" else [model]
     missing = [name for name in names if name not in SEARCH_SPACES]
     if not names or missing:
@@ -173,7 +173,7 @@ def tune(cfg: dict, model: str = "all") -> None:
 
         row = {"model": name, "config": "tuned", "features": "original", "cv_RMSE_mean": -best_cv}
         row.update({f"val_{k}": v for k, v in scores(y_va, pipe.predict(X_va)).items()})
-        row["fit_seconds"] = seconds  # for tuned models: the whole search, all tries
+        row["fit_seconds"] = seconds  # the time of the whole search, not of one training
         row["best_params"] = str(best_params)
         rows.append(row)
         save_model(pipe, name, "tuned")

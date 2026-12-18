@@ -1,7 +1,7 @@
-"""City Hotel web app.     Run it with:  streamlit run app.py
+"""The web app. Run it with: streamlit run app.py
 
-The app only LOADS the saved models, it never trains. Streamlit re-runs this file
-from top to bottom every time an input changes, so the predictions are always live.
+The app only loads the saved models, it never trains. Streamlit runs this file again
+from top to bottom after every change on the page, so the predictions are always live.
 """
 import datetime
 
@@ -21,14 +21,14 @@ TABLES = ROOT / "outputs" / "tables"
 FIGURES = ROOT / "outputs" / "figures"
 MONTHS = ["January", "February", "March", "April", "May", "June", "July",
           "August", "September", "October", "November", "December"]
-NONE = "(none)"  # shown in the Agent and Company lists when the booking has none
+NONE = "(none)"  # shown in the lists when the booking has no agent or company
 
 
-# ---------- loading (cached: done once, then reused on every re-run) ----------
+# ---------- loading (cached: done once and then kept in memory) ----------
 
 @st.cache_resource
 def load_final_model(task):
-    """The saved dictionary: the full pipeline, its name and its test scores."""
+    """The saved dictionary: the whole pipeline, its name and its test scores."""
     path = ROOT / "artifacts" / f"{task}_final.joblib"
     return joblib.load(path) if path.exists() else None
 
@@ -55,9 +55,12 @@ def show_figure(name, caption):
 
 
 def hotel_week(date):
-    """Week number as in H2.csv: week 1 contains January 1 and weeks start on Sunday."""
+    """Week number as in H2.csv: weeks start on Sunday and week 1 contains January 1.
+
+    Python's isocalendar() starts on Monday and is wrong for most of our bookings.
+    """
     jan1 = datetime.date(date.year, 1, 1)
-    days_before_jan1 = (jan1.weekday() + 1) % 7  # days between Sunday and January 1
+    days_before_jan1 = (jan1.weekday() + 1) % 7  # days from the last Sunday to January 1
     return ((date - jan1).days + days_before_jan1) // 7 + 1
 
 
@@ -97,7 +100,7 @@ def booking_form(df):
         kept_before = st.number_input("Previous bookings not canceled", 0, 80, 0)
         waiting_days = st.number_input("Days on the waiting list", 0, 400, 0)
 
-    # The names must be exactly the training columns.
+    # One row with the same column names as the training data.
     return pd.DataFrame([{
         "LeadTime": lead_time,
         "ArrivalDateYear": arrival.year,
@@ -116,7 +119,7 @@ def booking_form(df):
         "ReservedRoomType": room,
         "DepositType": deposit,
         "CustomerType": customer,
-        # np.nan = missing, as in the training data (the pipeline does not treat None as missing).
+        # np.nan, not None: the pipeline sees only np.nan as missing, and None gives a wrong price.
         "Agent": np.nan if agent == NONE else agent,
         "Company": np.nan if company == NONE else company,
         "IsRepeatedGuest": int(repeated),
@@ -167,7 +170,7 @@ with predict_tab:
         elif reg is None or clf is None:
             st.warning("A saved model is missing: see the commands on the left.")
         else:
-            # 1. Price: the regression pipeline prepares the row and predicts ADR.
+            # 1. The price. [0] takes the only prediction, because we send one row.
             adr = reg["model"].predict(row[reg_feats.NUM_COLS + reg_feats.CAT_COLS])[0]
             adr = max(float(adr), 0.0)  # a price can't be negative
             st.metric("Predicted price per night (ADR)", f"{adr:.0f}")
@@ -175,7 +178,7 @@ with predict_tab:
             st.caption(f"Model: {reg['name']}. On the test set: average error (MAE) "
                        f"{scores['MAE']:.1f}, R² {scores['R2']:.2f}")
 
-            # 2. Risk: the classifier also needs the price, so it starts from the prediction.
+            # 2. The cancellation risk. This model also needs the price, so the price comes first.
             row["ADR"] = st.number_input("Price used for the cancellation risk (you can change it)",
                                          0.0, 1000.0, round(adr, 2))
             risk = clf["model"].predict_proba(row[clf_feats.NUM_COLS + clf_feats.CAT_COLS])[0, 1]
