@@ -11,7 +11,7 @@
 |---|---|---|---|
 | Ziad Ahmed | 24P0303 | ziadahmed125 | Regression: features and data analysis (team lead) |
 | Omar | 24P0205 | Omarash1 | Regression: models |
-| Logy | 2400679 | logy553 | Classification: features and data analysis |
+| Loujein Fawzi (Logy) | 2400679 | logy553 | Classification: features and data analysis |
 | Shahd | 2400973 | shahdmaged | Classification: models |
 | Jenny | 24P0243 | Jennysam06 | Clustering: features |
 | Karma | 24P0309 | kkarmaamr18 | Clustering: K-Means |
