@@ -24,7 +24,9 @@ MONTHS = ["January", "February", "March", "April", "May", "June", "July",
 NONE = "(none)"  # shown in the lists when the booking has no agent or company
 
 
-# ---------- loading (cached: done once and then kept in memory) ----------
+# ---------- loading ----------
+# Streamlit runs this file again after every change. "cache" keeps the models and the data
+# in memory, so they are read from the disk only once.
 
 @st.cache_resource
 def load_final_model(task):
@@ -35,12 +37,14 @@ def load_final_model(task):
 
 @st.cache_data
 def load_bookings():
+    """The cleaned bookings, for the lists in the form and for the Data tab."""
     return load_clean(load_config())
 
 
 # ---------- small helpers ----------
 
 def show_table(name):
+    """Show a saved result table. The app never calculates the results again."""
     path = TABLES / name
     if path.exists():
         st.dataframe(pd.read_csv(path).round(3), hide_index=True)
@@ -49,6 +53,7 @@ def show_table(name):
 
 
 def show_figure(name, caption):
+    """Show a saved figure, if it exists."""
     path = FIGURES / name
     if path.exists():
         st.image(str(path), caption=caption)
@@ -59,6 +64,7 @@ def hotel_week(date):
 
     Python's isocalendar() starts on Monday and is wrong for most of our bookings.
     """
+    # Count the days from the Sunday that starts week 1, then divide by 7.
     jan1 = datetime.date(date.year, 1, 1)
     days_before_jan1 = (jan1.weekday() + 1) % 7  # days from the last Sunday to January 1
     return ((date - jan1).days + days_before_jan1) // 7 + 1
@@ -70,7 +76,10 @@ def options(df, col):
 
 
 def booking_form(df):
-    """Draw the form and return the booking as a table with one row."""
+    """Draw the form and return the booking as a table with one row.
+
+    The choices in the lists come from the data, so the user can only choose known values.
+    """
     a, b = st.columns(2)
     arrival = a.date_input("Arrival date", datetime.date(2017, 8, 1),
                            min_value=datetime.date(2015, 7, 1), max_value=datetime.date(2017, 8, 31))
@@ -100,7 +109,8 @@ def booking_form(df):
         kept_before = st.number_input("Previous bookings not canceled", 0, 80, 0)
         waiting_days = st.number_input("Days on the waiting list", 0, 400, 0)
 
-    # One row with the same column names as the training data.
+    # The model needs the same columns as in the training. The user enters a date, and we make
+    # the year, month, week and day from it. The two totals are calculated as in prepare().
     return pd.DataFrame([{
         "LeadTime": lead_time,
         "ArrivalDateYear": arrival.year,
@@ -136,9 +146,11 @@ def booking_form(df):
 st.set_page_config(page_title="City Hotel ML", layout="wide")
 st.title("City Hotel bookings")
 
+# The two final models. Each file has the whole pipeline, so we can send a raw booking.
 reg = load_final_model("regression")
 clf = load_final_model("classification")
 
+# The side bar shows which models are loaded, or the commands that create a missing one.
 st.sidebar.header("Saved models")
 for task, final in [("regression", reg), ("classification", clf)]:
     if final is not None:
@@ -170,7 +182,8 @@ with predict_tab:
         elif reg is None or clf is None:
             st.warning("A saved model is missing: see the commands on the left.")
         else:
-            # 1. The price. [0] takes the only prediction, because we send one row.
+            # 1. The price. The pipeline prepares the row and XGBoost predicts.
+            #    predict() returns a list, and [0] takes its only value.
             adr = reg["model"].predict(row[reg_feats.NUM_COLS + reg_feats.CAT_COLS])[0]
             adr = max(float(adr), 0.0)  # a price can't be negative
             st.metric("Predicted price per night (ADR)", f"{adr:.0f}")
@@ -178,9 +191,12 @@ with predict_tab:
             st.caption(f"Model: {reg['name']}. On the test set: average error (MAE) "
                        f"{scores['MAE']:.1f}, R² {scores['R2']:.2f}")
 
-            # 2. The cancellation risk. This model also needs the price, so the price comes first.
+            # 2. The cancellation risk. This model uses the price as an input, so the price comes
+            #    first. The user can change it, because the hotel may offer another price.
             row["ADR"] = st.number_input("Price used for the cancellation risk (you can change it)",
                                          0.0, 1000.0, round(adr, 2))
+            # [0, 1] = first row, second column: the probability of "canceled".
+            # The limit is not 0.5. It was chosen on the validation rows for the best F1.
             risk = clf["model"].predict_proba(row[clf_feats.NUM_COLS + clf_feats.CAT_COLS])[0, 1]
             answer = "likely to cancel" if risk >= clf["threshold"] else "likely to stay"
             st.metric("Cancellation risk", f"{risk:.0%}")
@@ -224,6 +240,7 @@ with results_tab:
     show_figure("pca_explained_variance.png", "Variance explained by the PCA components")
     show_figure("lda_projection.png", "LDA projection")
 
+# The search spaces come directly from the training code, so the app always shows the real ones.
 with tuning_tab:
     st.write("Technique: RandomizedSearchCV on the training rows. "
              "It keeps the settings with the lowest RMSE (regression) or the highest F1 (classification).")

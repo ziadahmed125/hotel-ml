@@ -35,6 +35,9 @@ def cmd_split(cfg, args):
     print(f"Clean rows: {len(df)} -> " + ", ".join(f"{k}: {len(v)}" for k, v in split.items()))
 
 
+# Each function below runs one command. The import is inside the function,
+# so a command loads only the files it needs and starts faster.
+
 def cmd_eda(cfg, args):
     if args.task == "regression":
         from src.eda.regression_eda import run
@@ -96,6 +99,8 @@ def main():
     p.set_defaults(func=cmd_download)
     sub.add_parser("analyze", help="data-quality overview").set_defaults(func=cmd_analyze)
     sub.add_parser("split", help="create shared train/val/test split").set_defaults(func=cmd_split)
+    # --task chooses the part of the project, and choices gives a clear error for any other word.
+    # set_defaults(func=...) remembers the function, and the last line of main() calls it.
     p = sub.add_parser("eda", help="task-specific EDA plots and tables")
     p.add_argument("--task", required=True, choices=["regression", "classification", "clustering"])
     p.set_defaults(func=cmd_eda)
