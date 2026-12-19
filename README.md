@@ -44,6 +44,7 @@ python main.py evaluate --task classification   # final model -> artifacts/class
 python main.py reduce --task classification     # PCA and LDA experiments
 python -m src.classification.inputs_check       # leakage check: with and without ADR and waiting list
 python main.py cluster --algorithm all          # or kmeans, gmm, agglomerative, dbscan
+python -m src.clustering.same_sample           # compares the four algorithms on the same bookings
 streamlit run app.py      # the web app (needs the two final model files)
 pytest                    # tests
 ```
