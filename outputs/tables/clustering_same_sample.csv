@@ -1,0 +1,5 @@
+algorithm,k,noise_pct,silhouette_all,davies_bouldin_all,silhouette_no_noise,davies_bouldin_no_noise
+kmeans,8,0.0,0.243,1.303,0.282,1.203
+gmm,8,0.0,0.238,2.709,0.287,1.265
+agglomerative,2,0.0,0.354,1.348,0.181,1.262
+dbscan,10,15.74,0.165,1.984,0.275,1.176
